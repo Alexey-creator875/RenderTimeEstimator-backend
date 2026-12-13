@@ -54,7 +54,7 @@ const docTemplate = `{
         },
         "/api/render-server-units": {
             "get": {
-                "description": "Возвращает опубликованные услуги. Фильтр по RAM: параметры min и max нужно передавать вместе, без них возвращаются все услуги. Доступно без авторизации.",
+                "description": "Возвращает страницу опубликованных услуг. Для фильтрации по RAM передайте min и max вместе. Доступно без авторизации.",
                 "produces": [
                     "application/json"
                 ],
@@ -73,6 +73,23 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Максимальный объём RAM",
                         "name": "max",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Номер страницы",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Размер страницы",
+                        "name": "limit",
                         "in": "query"
                     }
                 ],
@@ -668,6 +685,10 @@ const docTemplate = `{
         "handler.RenderServerUnitsResponse": {
             "type": "object",
             "properties": {
+                "limit": {
+                    "type": "integer",
+                    "example": 10
+                },
                 "max": {
                     "type": "string",
                     "example": "128"
@@ -676,11 +697,19 @@ const docTemplate = `{
                     "type": "string",
                     "example": "8"
                 },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
                 "renderServerUnits": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/handler.RenderServerUnitListItem"
                     }
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 110000
                 }
             }
         },

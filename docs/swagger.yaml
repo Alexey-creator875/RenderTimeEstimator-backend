@@ -100,16 +100,25 @@ definitions:
     type: object
   handler.RenderServerUnitsResponse:
     properties:
+      limit:
+        example: 10
+        type: integer
       max:
         example: "128"
         type: string
       min:
         example: "8"
         type: string
+      page:
+        example: 1
+        type: integer
       renderServerUnits:
         items:
           $ref: '#/definitions/handler.RenderServerUnitListItem'
         type: array
+      total:
+        example: 110000
+        type: integer
     type: object
   handler.loginReq:
     properties:
@@ -168,9 +177,8 @@ paths:
       - RenderServerUnits
   /api/render-server-units:
     get:
-      description: 'Возвращает опубликованные услуги. Фильтр по RAM: параметры min
-        и max нужно передавать вместе, без них возвращаются все услуги. Доступно без
-        авторизации.'
+      description: Возвращает страницу опубликованных услуг. Для фильтрации по RAM
+        передайте min и max вместе. Доступно без авторизации.
       parameters:
       - description: Минимальный объём RAM
         in: query
@@ -179,6 +187,19 @@ paths:
       - description: Максимальный объём RAM
         in: query
         name: max
+        type: integer
+      - default: 1
+        description: Номер страницы
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - default: 10
+        description: Размер страницы
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
         type: integer
       produces:
       - application/json

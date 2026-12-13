@@ -77,18 +77,18 @@ func validateFileUpload(header *multipart.FileHeader, check func(string) bool) (
 func (h *Handler) GetRenderServerUnitsAPI(ctx *gin.Context) {
 	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
-		h.errorHandler(ctx, http.StatusBadRequest, err)
+		h.errorHandler(ctx, http.StatusBadRequest, fmt.Errorf("page должен быть целым числом от 1"))
 		return
 	}
 
 	limit, err := strconv.Atoi(ctx.DefaultQuery("limit", "10"))
 	if err != nil || limit < 1 || limit > 100 {
-		h.errorHandler(ctx, http.StatusBadRequest, err)
+		h.errorHandler(ctx, http.StatusBadRequest, fmt.Errorf("limit должен быть целым числом от 1 до 100"))
 		return
 	}
 
 	if page-1 > math.MaxInt/limit {
-		h.errorHandler(ctx, http.StatusBadRequest, err)
+		h.errorHandler(ctx, http.StatusBadRequest, fmt.Errorf("слишком большой номер страницы для указанного limit"))
 		return
 	}
 	offset := (page - 1) * limit
