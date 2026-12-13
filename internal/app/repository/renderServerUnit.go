@@ -37,17 +37,6 @@ func extensionFor(contentType string) string {
 	return ""
 }
 
-func (r *Repository) GetPublishedRenderServerUnits() ([]ds.RenderServerUnit, error) {
-	var renderServerUnits []ds.RenderServerUnit
-	err := r.db.Where("status = ?", "published").Find(&renderServerUnits).Error
-
-	if err != nil {
-		return nil, err
-	}
-
-	return renderServerUnits, nil
-}
-
 func (r *Repository) GetPublishedRenderServerUnit(id int) (ds.RenderServerUnit, error) {
 	renderServerUnit := ds.RenderServerUnit{}
 	err := r.db.Where("id = ? AND status = ?", id, "published").First(&renderServerUnit).Error
@@ -58,16 +47,39 @@ func (r *Repository) GetPublishedRenderServerUnit(id int) (ds.RenderServerUnit, 
 
 	return renderServerUnit, nil
 }
+func (r *Repository) GetPublishedRenderServerUnits(
+    minRam, maxRam *int,
+    limit, offset int,
+) ([]ds.RenderServerUnit, int64, error) {
 
-func (r *Repository) GetPublishedRenderServerUnitsByRAM(min_ram int, max_ram int) ([]ds.RenderServerUnit, error) {
-	var renderServerUnits []ds.RenderServerUnit
-	err := r.db.Where("status = ? AND RAM BETWEEN ? AND ?", "published", min_ram, max_ram).Find(&renderServerUnits).Error
+    var renderServerUnits []ds.RenderServerUnit
+    var total int64
 
-	if err != nil {
-		return nil, err
-	}
+    query := r.db.Model(&ds.RenderServerUnit{}).
+        Where("status = ?", "published")
 
-	return renderServerUnits, nil
+    if minRam != nil && maxRam != nil {
+        query = query.Where("ram BETWEEN ? AND ?", *minRam, *maxRam)
+    }
+
+    err := query.Count(&total).Error
+
+    if err != nil {
+        return nil, 0, err
+    }
+
+    err = query.
+        Order("id ASC").
+        Offset(offset).
+        Limit(limit).
+        Find(&renderServerUnits).
+        Error
+
+    if err != nil {
+        return nil, 0, err
+    }
+
+    return renderServerUnits, total, nil
 }
 
 func (r *Repository) GetDraftRenderServerUnit(creatorID uint) (*ds.RenderServerUnit, error) {

@@ -3,6 +3,7 @@ package handler
 import (
 	"RenderTimeEstimator/internal/app/ds"
 	"fmt"
+	"math"
 	"mime/multipart"
 	"net/http"
 	"slices"
@@ -62,51 +63,57 @@ func validateFileUpload(header *multipart.FileHeader, check func(string) bool) (
 
 // GetRenderServerUnitsAPI godoc
 // @Summary      Список опубликованных серверов
-// @Description  Возвращает опубликованные услуги. Фильтр по RAM: параметры min и max нужно передавать вместе, без них возвращаются все услуги. Доступно без авторизации.
+// @Description  Возвращает страницу опубликованных услуг. Для фильтрации по RAM передайте min и max вместе. Доступно без авторизации.
 // @Tags         RenderServerUnits
 // @Produce      json
 // @Param        min  query     int  false  "Минимальный объём RAM"
 // @Param        max  query     int  false  "Максимальный объём RAM"
+// @Param        page  query    int  false  "Номер страницы" default(1) minimum(1)
+// @Param        limit query    int  false  "Размер страницы" default(10) minimum(1) maximum(100)
 // @Success      200  {object}  RenderServerUnitsResponse
 // @Failure      400  {object}  ErrorResponse
 // @Failure      500  {object}  ErrorResponse
 // @Router       /api/render-server-units [get]
 func (h *Handler) GetRenderServerUnitsAPI(ctx *gin.Context) {
-	var renderServerUnits []ds.RenderServerUnit
-	var err error
+	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		h.errorHandler(ctx, http.StatusBadRequest, err)
+		return
+	}
 
+	limit, err := strconv.Atoi(ctx.DefaultQuery("limit", "10"))
+	if err != nil || limit < 1 || limit > 100 {
+		h.errorHandler(ctx, http.StatusBadRequest, err)
+		return
+	}
+
+	if page-1 > math.MaxInt/limit {
+		h.errorHandler(ctx, http.StatusBadRequest, err)
+		return
+	}
+	offset := (page - 1) * limit
+
+	var minRam, maxRam *int
 	minRamString := ctx.Query("min")
 	maxRamString := ctx.Query("max")
 
 	if minRamString == "" && maxRamString == "" {
 		minRamString = "8"
 		maxRamString = "128"
-
-		renderServerUnits, err = h.Repository.GetPublishedRenderServerUnits()
-
-		if err != nil {
-			h.errorHandler(ctx, http.StatusInternalServerError, err)
-			return
-		}
 	} else {
-		minRam, err := strconv.Atoi(minRamString)
-		if err != nil {
-			h.errorHandler(ctx, http.StatusBadRequest, err)
+		minValue, minErr := strconv.Atoi(minRamString)
+		maxValue, maxErr := strconv.Atoi(maxRamString)
+		if minErr != nil || maxErr != nil || minValue > maxValue {
+			h.errorHandler(ctx, http.StatusBadRequest, fmt.Errorf("укажите целые min и max, где min <= max"))
 			return
 		}
+		minRam, maxRam = &minValue, &maxValue
+	}
 
-		maxRam, err := strconv.Atoi(maxRamString)
-		if err != nil {
-			h.errorHandler(ctx, http.StatusBadRequest, err)
-			return
-		}
-
-		renderServerUnits, err = h.Repository.GetPublishedRenderServerUnitsByRAM(minRam, maxRam)
-
-		if err != nil {
-			h.errorHandler(ctx, http.StatusInternalServerError, err)
-			return
-		}
+	renderServerUnits, total, err := h.Repository.GetPublishedRenderServerUnits(minRam, maxRam, limit, offset)
+	if err != nil {
+		h.errorHandler(ctx, http.StatusInternalServerError, err)
+		return
 	}
 
 	userId := GetUserID(ctx)
@@ -117,7 +124,7 @@ func (h *Handler) GetRenderServerUnitsAPI(ctx *gin.Context) {
 		IsMine    	bool	`json:"is_mine"`
 	}
 
-	var extendedRenderServerUnits []ExtendedRenderServerUnit
+	extendedRenderServerUnits := make([]ExtendedRenderServerUnit, 0, len(renderServerUnits))
 
 	for _, renderServerUnit := range renderServerUnits {
 		likesNumber, err := h.Repository.GetLikesNumber(renderServerUnit.ID)
@@ -142,6 +149,9 @@ func (h *Handler) GetRenderServerUnitsAPI(ctx *gin.Context) {
 		"renderServerUnits": extendedRenderServerUnits,
 		"min":               minRamString,
 		"max":               maxRamString,
+		"total":             total,
+		"page":              page,
+		"limit":             limit,
 	})
 }
 

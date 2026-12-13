@@ -20,6 +20,9 @@ type RenderServerUnitsResponse struct {
 	RenderServerUnits []RenderServerUnitListItem `json:"renderServerUnits"`
 	Min               string                     `json:"min" example:"8"`
 	Max               string                     `json:"max" example:"128"`
+	Total             int64                      `json:"total" example:"110000"`
+	Page              int                        `json:"page" example:"1"`
+	Limit             int                        `json:"limit" example:"10"`
 }
 
 type RenderServerUnitDetail struct {
