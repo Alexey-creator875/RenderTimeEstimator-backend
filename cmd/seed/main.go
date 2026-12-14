@@ -27,7 +27,7 @@ func main() {
 
 	log.Println("Seeding database...")
 
-	numEntries := 10
+	numEntries := 100000
 
 	var users []ds.User
 
